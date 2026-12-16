@@ -38,7 +38,16 @@
   <p class="sub" id="sub">Sorteio de Natal</p>
 
   <!-- ORGANIZADOR -->
-  <section id="organizador">
+  <section id="gate" class="oculto">
+    <div class="card centro">
+      <h2 style="margin-top:0">Área do organizador</h2>
+      <input type="password" id="senha" placeholder="Senha" autocomplete="current-password">
+      <button class="grande" id="entrar" style="margin-top:12px">Entrar</button>
+      <div class="erro oculto" id="erroSenha">Senha incorreta.</div>
+    </div>
+  </section>
+
+  <section id="organizador" class="oculto">
     <div class="card" id="form">
       <label for="nomes">Participantes <small>(um nome por linha, mínimo 3)</small></label>
       <textarea id="nomes" placeholder="Maria&#10;João&#10;Ana&#10;Pedro"></textarea>
@@ -86,6 +95,8 @@
 <script>
 (function () {
   const $ = id => document.getElementById(id);
+  // SHA-256 da senha do organizador. Para trocar: printf '%s' 'nova-senha' | shasum -a 256
+  const HASH_SENHA = '9ad5c33776f180dc6a33a2f4762dc8b087c76f64eefe462666f806377a03d0d4';
 
   // ---------- codificação do link ----------
   // Ofusca os dados no link (não é criptografia forte; suficiente para uma brincadeira em família).
@@ -208,8 +219,19 @@
   function iniciar() {
     const hash = location.hash.slice(1);
     if (!hash) {
-      if (location.protocol === 'file:') $('avisoArquivo').classList.remove('oculto');
-      else $('base').value = location.href.split('#')[0].split('?')[0];
+      $('gate').classList.remove('oculto');
+      const tentar = async () => {
+        const bytes = new TextEncoder().encode($('senha').value);
+        const dig = await crypto.subtle.digest('SHA-256', bytes);
+        const hex = [...new Uint8Array(dig)].map(b => b.toString(16).padStart(2, '0')).join('');
+        if (hex !== HASH_SENHA) { $('erroSenha').classList.remove('oculto'); return; }
+        $('gate').classList.add('oculto');
+        $('organizador').classList.remove('oculto');
+        if (location.protocol === 'file:') $('avisoArquivo').classList.remove('oculto');
+        else $('base').value = location.href.split('#')[0].split('?')[0];
+      };
+      $('entrar').addEventListener('click', tentar);
+      $('senha').addEventListener('keydown', e => { if (e.key === 'Enter') tentar(); });
       return;
     }
     try {
